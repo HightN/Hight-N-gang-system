@@ -178,6 +178,23 @@
                     </div>
                     <button type="button" id="dev-mode-toggle-btn" onclick="toggleDevMode()" class="px-4 py-2 rounded-xl text-xs font-bold transition bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700">ปิดอยู่</button>
                 </div>
+
+                <!-- Cloud Sync Config (No code editing needed) -->
+                <div class="p-4 rounded-xl bg-zinc-950 border border-indigo-500/30 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-sm font-bold text-indigo-300">ซิงค์ข้อมูลออนไลน์ (คอม + โทรศัพท์)</p>
+                            <p class="text-[11px] text-zinc-400">วางค่า <code class="text-zinc-200">firebaseConfig</code> (JSON) ที่ได้จาก Firebase Console แล้วกดบันทึก</p>
+                        </div>
+                        <span id="cloud-status-badge" class="text-[10px] px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 font-semibold shrink-0">ออฟไลน์</span>
+                    </div>
+                    <textarea id="dev-firebase-config-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-[11px] font-mono text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    <div class="flex flex-wrap gap-2 justify-end">
+                        <button type="button" onclick="clearSavedFirebaseConfig()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition">ล้างค่า</button>
+                        <button type="button" onclick="saveAndApplyFirebaseConfig()" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">บันทึกและเชื่อมต่อ</button>
+                    </div>
+                </div>
+
                 <div id="dev-gangs-container" class="space-y-4"></div>
             </div>
         </div>
@@ -1355,6 +1372,20 @@
 
         function renderDevGangs() {
             updateDevModeUI();
+            const cfgInput = document.getElementById('dev-firebase-config-input');
+            if (cfgInput) {
+                try { cfgInput.value = localStorage.getItem('fivem_gang_firebase_config_v1') || ''; } catch (e) {}
+            }
+            const statusBadge = document.getElementById('cloud-status-badge');
+            if (statusBadge) {
+                if (cloudSyncReady) {
+                    statusBadge.textContent = 'เชื่อมต่อแล้ว';
+                    statusBadge.className = 'text-[10px] px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold shrink-0';
+                } else {
+                    statusBadge.textContent = 'ออฟไลน์';
+                    statusBadge.className = 'text-[10px] px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 font-semibold shrink-0';
+                }
+            }
             const container = document.getElementById('dev-gangs-container');
             if (!container) return;
             if (!store.gangs.length) {
@@ -1366,32 +1397,57 @@
                 const rows = members.length
                     ? members.map(m => {
                         const pw = m.password || '1234';
-                        return `<div class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800">
+                        return `<div class="flex items-center justify-between gap-2 py-2 px-3 rounded-lg bg-zinc-900 border border-zinc-800">
                             <div class="min-w-0">
                                 <p class="text-xs font-semibold text-white truncate">${m.name}</p>
                                 <p class="text-[10px] text-zinc-400">${m.rank || 'สมาชิก'}</p>
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
-                                <code class="px-2.5 py-1 rounded bg-zinc-950 border border-zinc-800 text-xs font-mono text-amber-300">${pw}</code>
-                                <button type="button" onclick="copyText('${pw.replace(/'/g, "\\'")}')" class="text-[11px] px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition">คัดลอก</button>
+                                <code class="text-[11px] px-2 py-0.5 rounded bg-zinc-950 text-amber-300 border border-zinc-800">${pw}</code>
+                                <button type="button" onclick="copyText('${pw.replace(/'/g, "\\'")}')" class="text-[10px] px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition">คัดลอก</button>
                             </div>
                         </div>`;
                     }).join('')
-                    : `<p class="text-xs text-zinc-500">ไม่มีสมาชิก</p>`;
-                return `<div class="rounded-xl bg-zinc-950 border border-zinc-800 p-4 space-y-2.5">
-                    <div class="flex items-center justify-between border-b border-zinc-800 pb-2 gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${g.themeColor || '#dc2626'}"></span>
-                            <h4 class="text-sm font-black text-white truncate">${g.name}</h4>
+                    : `<p class="text-xs text-zinc-500">ยังไม่มีสมาชิก</p>`;
+                return `<div class="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-black text-white">${g.name}</h4>
+                            <p class="text-[11px] text-zinc-400">${members.length} สมาชิก</p>
                         </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <span class="text-[11px] text-zinc-400">${members.length} สมาชิก</span>
-                            <button type="button" onclick="enterGangAsDev('${g.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-[11px] font-bold transition">เข้าดูแก๊ง</button>
-                        </div>
+                        <button type="button" onclick="enterGangAsDev('${g.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold transition">เข้าดูแก๊ง</button>
                     </div>
-                    <div class="space-y-1.5">${rows}</div>
+                    <div class="space-y-2">${rows}</div>
                 </div>`;
             }).join('');
+        }
+
+        function saveAndApplyFirebaseConfig() {
+            const raw = (document.getElementById('dev-firebase-config-input')?.value || '').trim();
+            if (!raw) {
+                showToast('กรุณาวางค่า firebaseConfig (JSON) ก่อนกดบันทึก', 'warning');
+                return;
+            }
+            try {
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                    showToast('รูปแบบ config ไม่ถูกต้อง (ต้องมี apiKey และ projectId)', 'error');
+                    return;
+                }
+                localStorage.setItem('fivem_gang_firebase_config_v1', JSON.stringify(parsed, null, 2));
+                showToast('บันทึกสำเร็จ! กำลังรีโหลดเพื่อเชื่อมต่อ...');
+                setTimeout(() => location.reload(), 800);
+            } catch (e) {
+                showToast('รูปแบบ JSON ไม่ถูกต้อง กรุณาตรวจสอบเครื่องหมายคำพูดและปีกกา', 'error');
+            }
+        }
+
+        function clearSavedFirebaseConfig() {
+            try { localStorage.removeItem('fivem_gang_firebase_config_v1'); } catch (e) {}
+            const cfgInput = document.getElementById('dev-firebase-config-input');
+            if (cfgInput) cfgInput.value = '';
+            showToast('ล้างค่าการเชื่อมต่อแล้ว กำลังรีโหลด...', 'warning');
+            setTimeout(() => location.reload(), 800);
         }
 
         function copyText(text) {
@@ -2733,14 +2789,16 @@
         import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         (async () => {
-            const hasConfig = typeof __firebase_config !== 'undefined' && __firebase_config;
-            if (!hasConfig) return;
+            let savedConfig = null;
+            try { savedConfig = localStorage.getItem('fivem_gang_firebase_config_v1'); } catch (e) {}
+            const rawConfig = (typeof __firebase_config !== 'undefined' && __firebase_config) ? __firebase_config : savedConfig;
+            if (!rawConfig) return;
 
             try {
                 const appId = typeof __app_id !== 'undefined' ? __app_id : 'hight-n-gang-system';
-                const firebaseConfig = typeof __firebase_config === 'string'
-                    ? JSON.parse(__firebase_config)
-                    : __firebase_config;
+                const firebaseConfig = typeof rawConfig === 'string'
+                    ? JSON.parse(rawConfig)
+                    : rawConfig;
 
                 const app = initializeApp(firebaseConfig);
                 const auth = getAuth(app);
