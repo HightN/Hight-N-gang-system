@@ -811,6 +811,30 @@
         let selectedLoginGangId = null;
         let proofImageDataUrl = null;
         let devModeEnabled = false;
+        let cloudSyncReady = false;
+        let cloudSaveFn = null;
+
+        // Cloud Sync Hook (เชื่อมต่อจาก module ด้านล่าง)
+        window.__applyCloudStore = function(cloudGangs) {
+            if (!Array.isArray(cloudGangs)) return;
+            store = { gangs: cloudGangs };
+            try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {}
+            const gang = getCurrentGang();
+            const member = getCurrentMember();
+            if (gang && member) {
+                renderDropdowns();
+                renderRecentSubmissions();
+                if (!document.getElementById('tab-dashboard')?.classList.contains('hidden')) renderDashboard();
+                if (!document.getElementById('tab-announcements')?.classList.contains('hidden')) renderAnnouncements();
+                if (!document.getElementById('tab-inventory')?.classList.contains('hidden')) renderInventory();
+                if (!document.getElementById('tab-fines')?.classList.contains('hidden')) renderFines();
+                if (!document.getElementById('tab-outfits')?.classList.contains('hidden')) renderOutfits();
+                if (!document.getElementById('tab-members')?.classList.contains('hidden')) renderMembersBoard();
+                if (!document.getElementById('tab-settings')?.classList.contains('hidden')) renderSettings();
+            } else {
+                renderGangList();
+            }
+        };
 
         function loadDevMode() {
             try {
@@ -870,6 +894,9 @@
         }
         function saveStore() {
             try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {}
+            if (typeof cloudSaveFn === 'function' && cloudSyncReady) {
+                cloudSaveFn(store.gangs);
+            }
         }
         function loadSession() {
             try {
@@ -2697,6 +2724,68 @@
             loadDevMode();
             renderAuthUI();
         });
+    </script>
+
+    <!-- Cloud Real-time Sync (ทำงานอัตโนมัติเมื่อมีค่า __firebase_config) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        (async () => {
+            const hasConfig = typeof __firebase_config !== 'undefined' && __firebase_config;
+            if (!hasConfig) return;
+
+            try {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'hight-n-gang-system';
+                const firebaseConfig = typeof __firebase_config === 'string'
+                    ? JSON.parse(__firebase_config)
+                    : __firebase_config;
+
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                const db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                const user = auth.currentUser;
+                if (!user) return;
+
+                const storeDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'gang_store', 'main');
+
+                cloudSaveFn = async (gangs) => {
+                    try {
+                        await setDoc(storeDocRef, {
+                            gangsJson: JSON.stringify(gangs || []),
+                            updatedAt: Date.now()
+                        }, { merge: true });
+                    } catch (err) {
+                        console.error('Cloud save error:', err);
+                    }
+                };
+
+                cloudSyncReady = true;
+
+                onSnapshot(storeDocRef, (snap) => {
+                    if (!snap.exists()) return;
+                    const data = snap.data();
+                    if (data && typeof data.gangsJson === 'string') {
+                        try {
+                            const parsed = JSON.parse(data.gangsJson);
+                            window.__applyCloudStore(parsed);
+                        } catch (e) {}
+                    }
+                }, (err) => {
+                    console.error('Cloud sync error:', err);
+                });
+            } catch (err) {
+                console.error('Cloud init error:', err);
+            }
+        })();
     </script>
 </body>
 </html>
