@@ -1417,160 +1417,30 @@
                             <h4 class="text-sm font-black text-white">${g.name}</h4>
                             <p class="text-[11px] text-zinc-400">${members.length} สมาชิก</p>
                         </div>
-                        <button type="button" onclick="enterGangAsDev('${g.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold transition">เข้าดูแก๊ง</button>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="deleteGangAsDev('${g.id}')" class="px-3 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-red-300 text-xs font-semibold transition">ลบแก๊ง</button>
+                            <button type="button" onclick="enterGangAsDev('${g.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold transition">เข้าดูแก๊ง</button>
+                        </div>
                     </div>
                     <div class="space-y-2">${rows}</div>
                 </div>`;
             }).join('');
         }
 
-        function saveAndApplyFirebaseConfig() {
-            const raw = (document.getElementById('dev-firebase-config-input')?.value || '').trim();
-            if (!raw) {
-                showToast('กรุณาวางค่า firebaseConfig (JSON) ก่อนกดบันทึก', 'warning');
-                return;
-            }
-            try {
-                const parsed = JSON.parse(raw);
-                if (!parsed || !parsed.apiKey || !parsed.projectId) {
-                    showToast('รูปแบบ config ไม่ถูกต้อง (ต้องมี apiKey และ projectId)', 'error');
-                    return;
-                }
-                localStorage.setItem('fivem_gang_firebase_config_v1', JSON.stringify(parsed, null, 2));
-                showToast('บันทึกสำเร็จ! กำลังรีโหลดเพื่อเชื่อมต่อ...');
-                setTimeout(() => location.reload(), 800);
-            } catch (e) {
-                showToast('รูปแบบ JSON ไม่ถูกต้อง กรุณาตรวจสอบเครื่องหมายคำพูดและปีกกา', 'error');
-            }
-        }
-
-        function clearSavedFirebaseConfig() {
-            try { localStorage.removeItem('fivem_gang_firebase_config_v1'); } catch (e) {}
-            const cfgInput = document.getElementById('dev-firebase-config-input');
-            if (cfgInput) cfgInput.value = '';
-            showToast('ล้างค่าการเชื่อมต่อแล้ว กำลังรีโหลด...', 'warning');
-            setTimeout(() => location.reload(), 800);
-        }
-
-        function copyText(text) {
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            ta.remove();
-            showToast('คัดลอกรหัสผ่านแล้ว');
-        }
-
-        function renderRecentSubmissions() {
-            const gang = getCurrentGang();
-            const me = getCurrentMember();
-            const list = document.getElementById('recent-submissions-list');
-            if (!gang || !me || !list) return;
-            const mine = (gang.submissions || []).filter(s => s.memberId === me.id).slice().reverse();
-            if (!mine.length) {
-                list.innerHTML = `<p class="text-xs text-zinc-500 text-center py-6">ยังไม่มีรายการส่งรูปหรือแจ้งลาของคุณ</p>`;
-                return;
-            }
-            list.innerHTML = mine.map(s => {
-                const ev = (gang.events || []).find(e => e.id === s.eventId);
-                const badge = s.status === 'leave'
-                    ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">ลา</span>`
-                    : (s.status === 'late'
-                        ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300">มาสาย</span>`
-                        : `<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">ตรงเวลา</span>`);
-                return `<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <p class="text-xs font-semibold text-white truncate">${ev ? ev.name : 'กิจกรรม'}</p>
-                        <p class="text-[11px] text-zinc-400">${s.date} • ${s.submittedAt || ''}</p>
-                        ${s.reason ? `<p class="text-[11px] text-amber-300/80 mt-0.5 truncate">เหตุผล: ${s.reason}</p>` : ''}
-                    </div>
-                    ${badge}
-                </div>`;
-            }).join('');
-        }
-
-        function renderDashboard() {
-            const gang = getCurrentGang();
-            const me = getCurrentMember();
+        function deleteGangAsDev(gangId) {
+            const gang = store.gangs.find(g => g.id === gangId);
             if (!gang) return;
-            const date = document.getElementById('dash-filter-date')?.value || todayStr();
-            const eventId = document.getElementById('dash-filter-event')?.value || '';
-            const roundSubs = (gang.submissions || []).filter(s => s.date === date && s.eventId === eventId);
-
-            const onTime = roundSubs.filter(s => s.status === 'ontime');
-            const late = roundSubs.filter(s => s.status === 'late');
-            const leaves = roundSubs.filter(s => s.status === 'leave');
-            const activeIds = new Set(roundSubs.map(s => s.memberId));
-            const absent = (gang.members || []).filter(m => !activeIds.has(m.id));
-            const total = gang.members.length || 1;
-
-            document.getElementById('stat-ontime').textContent = onTime.length;
-            document.getElementById('stat-ontime-info').textContent = `${Math.round((onTime.length / total) * 100)}% ของสมาชิกทั้งหมด`;
-            document.getElementById('stat-late').textContent = late.length;
-            document.getElementById('stat-late-info').textContent = `${Math.round((late.length / total) * 100)}% ของสมาชิกทั้งหมด`;
-            document.getElementById('stat-leave').textContent = leaves.length;
-            document.getElementById('stat-absent').textContent = absent.length;
-
-            document.getElementById('leave-list').innerHTML = leaves.length
-                ? leaves.map(s => {
-                    const m = gang.members.find(x => x.id === s.memberId);
-                    const delBtn = (isLeader(me) || me?.id === s.memberId) ? `<button type="button" onclick="deleteSubmission('${s.id}')" class="text-xs text-red-400 hover:text-red-300">ลบ</button>` : '';
-                    return `<div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 flex items-start justify-between gap-2">
-                        <div>
-                            <p class="font-semibold text-white text-xs">${m ? m.name : 'ไม่ทราบชื่อ'}</p>
-                            <p class="text-[11px] text-amber-300/90">เหตุผล: ${s.reason || '-'}</p>
-                        </div>
-                        ${delBtn}
-                    </div>`;
-                }).join('')
-                : `<p class="text-xs text-zinc-500">ไม่มีผู้แจ้งลาในรอบนี้</p>`;
-
-            document.getElementById('absent-list').innerHTML = absent.length
-                ? absent.map(m => `<div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 flex items-center justify-between">
-                    <span class="text-xs font-medium text-zinc-200">${m.name}</span>
-                    <span class="text-[11px] text-zinc-500">${m.rank}</span>
-                </div>`).join('')
-                : `<p class="text-xs text-emerald-400">สมาชิกเข้าครบทุกคน (หรือแจ้งลาแล้ว)</p>`;
-
-            const proofSubs = roundSubs.filter(s => s.status !== 'leave');
-            const tbody = document.getElementById('round-submissions-tbody');
-            tbody.innerHTML = proofSubs.length
-                ? proofSubs.map(s => {
-                    const m = gang.members.find(x => x.id === s.memberId);
-                    const badge = s.status === 'late'
-                        ? `<span class="text-xs px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300">มาสาย</span>`
-                        : `<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">ตรงเวลา</span>`;
-                    const delBtn = (isLeader(me) || me?.id === s.memberId) ? `<button type="button" onclick="deleteSubmission('${s.id}')" class="text-xs text-red-400 hover:underline">ลบ</button>` : '';
-                    return `<tr>
-                        <td class="px-4 py-3 font-medium text-white">${m ? m.name : '-'}</td>
-                        <td class="px-4 py-3 text-zinc-400">${s.submittedAt || '-'}</td>
-                        <td class="px-4 py-3">${badge}</td>
-                        <td class="px-4 py-3">${s.image ? `<button type="button" onclick="openImgModal('${s.id}')" class="text-xs theme-text hover:underline font-semibold">ดูรูปภาพ</button>` : '-'}</td>
-                        <td class="px-4 py-3 text-right">${delBtn}</td>
-                    </tr>`;
-                }).join('')
-                : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-zinc-500">ยังไม่มีการส่งรูปเช็คชื่อในรอบนี้</td></tr>`;
-        }
-
-        function openImgModal(subId) {
-            const gang = getCurrentGang();
-            const s = (gang?.submissions || []).find(x => x.id === subId);
-            if (!s || !s.image) return;
-            document.getElementById('img-modal-src').src = s.image;
-            document.getElementById('img-modal').classList.remove('hidden');
-            document.getElementById('img-modal').classList.add('flex');
-        }
-
-        function deleteSubmission(subId) {
-            showModal('ยืนยันการลบ', 'ต้องการลบรายการนี้ใช่หรือไม่?', () => {
-                const gang = getCurrentGang();
-                if (!gang) return;
-                gang.submissions = (gang.submissions || []).filter(s => s.id !== subId);
+            showModal('ยืนยันการลบแก๊ง', `ต้องการลบแก๊ง "${gang.name}" และข้อมูลทั้งหมดของแก๊งนี้ใช่หรือไม่? (ไม่สามารถกู้คืนได้)`, () => {
+                store.gangs = store.gangs.filter(g => g.id !== gangId);
+                if (session?.gangId === gangId) {
+                    session = null;
+                    saveSession();
+                }
                 saveStore();
-                renderRecentSubmissions();
-                renderDashboard();
-                showToast('ลบรายการเรียบร้อยแล้ว');
+                renderDevGangs();
+                renderGangList();
+                if (!session) renderAuthUI();
+                showToast(`ลบแก๊ง "${gang.name}" เรียบร้อยแล้ว`);
             });
         }
 
@@ -2838,7 +2708,8 @@
                         }, { merge: true });
                     } catch (err) {
                         console.error('Cloud save error:', err);
-                        showToast('บันทึกขึ้น Cloud ไม่สำเร็จ — ตรวจสอบ Firestore Rules', 'error');
+                        const errCode = err?.code || err?.message || 'unknown';
+                        showToast(`บันทึกขึ้น Cloud ไม่สำเร็จ (${errCode})`, 'error');
                     }
                 };
 
