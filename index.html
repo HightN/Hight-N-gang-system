@@ -270,6 +270,11 @@
             <img src="logo.png" alt="Hight-N" class="h-7 sm:h-10 w-auto object-contain drop-shadow-md" onerror="this.style.display='none'; document.getElementById('hightn-fallback').classList.remove('hidden');">
             <span id="hightn-fallback" class="hidden text-xs font-black tracking-widest text-amber-400">HIGHT-N</span>
         </button>
+
+        <!-- Online Status Badge (Bottom-Left) -->
+        <span id="public-sync-badge" class="fixed bottom-3 left-4 z-50 inline-flex items-center gap-1.5 text-[11px] px-3 py-1 rounded-full bg-zinc-900/80 border border-zinc-700/80 text-zinc-400">
+            <span class="w-2 h-2 rounded-full bg-zinc-500"></span> ออฟไลน์
+        </span>
     </div>
     </div>
 
@@ -874,17 +879,14 @@
             if (btn) {
                 if (devModeEnabled) {
                     btn.textContent = 'เปิดอยู่ (ON)';
-                    btn.className = 'px-4 py-2 rounded-xl text-xs font-bold transition bg-amber-500 text-zinc-950 border border-amber-400 shadow-lg hover:bg-amber-400';
+                    btn.className = 'px-4 py-2 rounded-xl text-xs font-bold transition bg-amber-500 text-zinc-950 border border-amber-400 hover:bg-amber-400';
                 } else {
                     btn.textContent = 'ปิดอยู่ (OFF)';
                     btn.className = 'px-4 py-2 rounded-xl text-xs font-bold transition bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700';
                 }
             }
-            const indicator = document.getElementById('dev-mode-indicator');
-            if (indicator) {
-                indicator.classList.toggle('hidden', !devModeEnabled);
-            }
         }
+
         function enterGangAsDev(gangId) {
             const gang = store.gangs.find(g => g.id === gangId);
             if (!gang) return;
@@ -2788,10 +2790,23 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // ฝังค่า Firebase Config ของโปรเจกต์ gang-system-ca998 เรียบร้อยแล้ว
+        const EMBEDDED_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyAlVT5nhnru-7NLoH3OS0aIFgRYC-opY6o",
+            authDomain: "gang-system-ca998.firebaseapp.com",
+            projectId: "gang-system-ca998",
+            storageBucket: "gang-system-ca998.firebasestorage.app",
+            messagingSenderId: "331632553393",
+            appId: "1:331632553393:web:aaf0fc8e0ba9e7eb3fa190",
+            measurementId: "G-9JBSQXQEWJ"
+        };
+
         (async () => {
             let savedConfig = null;
             try { savedConfig = localStorage.getItem('fivem_gang_firebase_config_v1'); } catch (e) {}
-            const rawConfig = (typeof __firebase_config !== 'undefined' && __firebase_config) ? __firebase_config : savedConfig;
+            const rawConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+                ? __firebase_config
+                : (savedConfig || EMBEDDED_FIREBASE_CONFIG);
             if (!rawConfig) return;
 
             try {
@@ -2827,6 +2842,11 @@
                 };
 
                 cloudSyncReady = true;
+                const pubBadge = document.getElementById('public-sync-badge');
+                if (pubBadge) {
+                    pubBadge.className = 'fixed bottom-3 left-4 z-50 inline-flex items-center gap-1.5 text-[11px] px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300';
+                    pubBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> ออนไลน์';
+                }
 
                 onSnapshot(storeDocRef, (snap) => {
                     if (!snap.exists()) return;
@@ -2842,6 +2862,11 @@
                 });
             } catch (err) {
                 console.error('Cloud init error:', err);
+                const pubBadge = document.getElementById('public-sync-badge');
+                if (pubBadge) {
+                    pubBadge.className = 'fixed bottom-3 left-4 z-50 inline-flex items-center gap-1.5 text-[11px] px-3 py-1 rounded-full bg-red-500/15 border border-red-500/40 text-red-300';
+                    pubBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-400"></span> ออฟไลน์';
+                }
             }
         })();
     </script>
