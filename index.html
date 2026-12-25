@@ -2726,10 +2726,64 @@
 
                 const storeDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'gang_store', 'main');
 
+                // ฟังก์ชันช่วยลดขนาดข้อมูลก่อนส่งขึ้น Firestore เพื่อป้องกัน error invalid-argument (> 1MB)
+                const sanitizeForCloud = (gangs) => {
+                    const maxImgLen = 250000; // ~250KB ต่อรูป
+                    return (gangs || []).map(g => {
+                        const clean = { ...g };
+                        if (clean.logo && clean.logo.length > maxImgLen) delete clean.logo;
+                        if (clean.banner && clean.banner.length > maxImgLen) delete clean.banner;
+                        if (Array.isArray(clean.members)) {
+                            clean.members = clean.members.map(m => {
+                                const cm = { ...m };
+                                if (cm.avatar && cm.avatar.length > maxImgLen) delete cm.avatar;
+                                if (Array.isArray(cm.weapons)) {
+                                    cm.weapons = cm.weapons.map(w => {
+                                        const cw = { ...w };
+                                        if (cw.image && cw.image.length > maxImgLen) delete cw.image;
+                                        return cw;
+                                    });
+                                }
+                                return cm;
+                            });
+                        }
+                        if (Array.isArray(clean.submissions)) {
+                            clean.submissions = clean.submissions.map(s => {
+                                const cs = { ...s };
+                                if (cs.image && cs.image.length > maxImgLen) delete cs.image;
+                                return cs;
+                            });
+                        }
+                        if (Array.isArray(clean.inventory)) {
+                            clean.inventory = clean.inventory.map(i => {
+                                const ci = { ...i };
+                                if (ci.icon && ci.icon.length > maxImgLen) delete ci.icon;
+                                return ci;
+                            });
+                        }
+                        if (Array.isArray(clean.outfits)) {
+                            clean.outfits = clean.outfits.map(o => {
+                                const co = { ...o };
+                                if (co.preview && co.preview.length > maxImgLen) delete co.preview;
+                                if (co.fileData && co.fileData.length > maxImgLen) delete co.fileData;
+                                return co;
+                            });
+                        }
+                        return clean;
+                    });
+                };
+
                 cloudSaveFn = async (gangs) => {
                     try {
+                        let safeGangs = gangs || [];
+                        let payloadJson = JSON.stringify(safeGangs);
+                        // ถ้าขนาดรวมเกิน 900KB ให้กรองรูปเก่าที่ใหญ่เกินออกอัตโนมัติ
+                        if (payloadJson.length > 900000) {
+                            safeGangs = sanitizeForCloud(safeGangs);
+                            payloadJson = JSON.stringify(safeGangs);
+                        }
                         await setDoc(storeDocRef, {
-                            gangsJson: JSON.stringify(gangs || []),
+                            gangsJson: payloadJson,
                             updatedAt: Date.now()
                         }, { merge: true });
                     } catch (err) {
