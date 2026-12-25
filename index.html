@@ -1471,7 +1471,8 @@
             reader.onload = e => {
                 const img = new Image();
                 img.onload = () => {
-                    const maxDim = keepTransparency ? 400 : 900;
+                    // เพิ่มความละเอียดสูงสุดให้คมชัดขึ้น (โลโก้ 600px, รูปทั่วไป/ปก/โปรไฟล์ 1280px)
+                    const maxDim = keepTransparency ? 600 : 1280;
                     let w = img.width;
                     let h = img.height;
                     if (w > maxDim || h > maxDim) {
@@ -1487,13 +1488,15 @@
                     canvas.width = w;
                     canvas.height = h;
                     const ctx = canvas.getContext('2d');
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
                     ctx.drawImage(img, 0, 0, w, h);
-                    // ถ้าเป็นโลโก้หรือไฟล์ PNG ที่ต้องการพื้นหลังโปร่งใส ให้บันทึกเป็น image/png
-                    if (keepTransparency || file.type === 'image/png' || file.type === 'image/webp') {
+                    // ถ้าเป็นโลโก้ที่ต้องการพื้นหลังโปร่งใส ให้บันทึกเป็น image/png
+                    if (keepTransparency) {
                         cb(canvas.toDataURL('image/png'));
                     } else {
-                        // บีบอัดเป็น JPEG เพื่อไม่ให้ขนาดเกิน 1MB ของ Firestore
-                        cb(canvas.toDataURL('image/jpeg', 0.65));
+                        // เพิ่มคุณภาพ JPEG เป็น 0.85 เพื่อความคมชัดสูงแต่ขนาดยังเหมาะสม
+                        cb(canvas.toDataURL('image/jpeg', 0.85));
                     }
                 };
                 img.onerror = () => cb(e.target.result);
@@ -2203,8 +2206,9 @@
                 member.avatar = dataUrl;
                 saveStore();
                 renderMembersBoard();
+                if (input) input.value = '';
                 showToast(`อัปเดตรูปโปรไฟล์ของ ${member.name} แล้ว`);
-            });
+            }, false);
         }
 
         function updateBannerPositionUI(x, y, save = false) {
@@ -2864,7 +2868,7 @@
 
                 // ฟังก์ชันช่วยลดขนาดข้อมูลก่อนส่งขึ้น Firestore เพื่อป้องกัน error invalid-argument (> 1MB)
                 const sanitizeForCloud = (gangs) => {
-                    const maxImgLen = 250000; // ~250KB ต่อรูป
+                    const maxImgLen = 400000; // ขยายเพดานเป็น ~400KB ต่อรูปเพื่อให้รูปชัดขึ้น
                     return (gangs || []).map(g => {
                         const clean = { ...g };
                         if (clean.logo && clean.logo.length > maxImgLen) delete clean.logo;
