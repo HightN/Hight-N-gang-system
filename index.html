@@ -2838,6 +2838,7 @@
                         }, { merge: true });
                     } catch (err) {
                         console.error('Cloud save error:', err);
+                        showToast('บันทึกขึ้น Cloud ไม่สำเร็จ — ตรวจสอบ Firestore Rules', 'error');
                     }
                 };
 
@@ -2849,7 +2850,13 @@
                 }
 
                 onSnapshot(storeDocRef, (snap) => {
-                    if (!snap.exists()) return;
+                    if (!snap.exists()) {
+                        // ถ้าบน Cloud ยังว่าง แต่เครื่องนี้มีข้อมูลแก๊งเดิมอยู่ ให้ดันขึ้น Cloud อัตโนมัติ
+                        if (Array.isArray(store.gangs) && store.gangs.length > 0 && typeof cloudSaveFn === 'function') {
+                            cloudSaveFn(store.gangs);
+                        }
+                        return;
+                    }
                     const data = snap.data();
                     if (data && typeof data.gangsJson === 'string') {
                         try {
@@ -2859,6 +2866,7 @@
                     }
                 }, (err) => {
                     console.error('Cloud sync error:', err);
+                    showToast('อ่านข้อมูลจาก Cloud ไม่ได้ — ตรวจสอบ Firestore Rules', 'error');
                 });
             } catch (err) {
                 console.error('Cloud init error:', err);
